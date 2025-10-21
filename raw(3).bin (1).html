@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>領獎</title>
+<style>
+  :root{--bg:#071022;--accent:#22c1c3}
+  html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans TC",Arial;background:linear-gradient(180deg,#071022, #0b1530);color:#e6eef6}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:28px; border-radius:16px; box-shadow:0 8px 30px rgba(2,6,23,0.7); width:880px; max-width:95%;}
+  h1{margin:0 0 8px;font-size:20px}
+  p.lead{margin:0 0 12px;color:#cfe8f3}
+  .note{font-size:14px;color:#bfe7ea;margin-bottom:12px}
+  .stage{height:360px;background:linear-gradient(180deg,#071631 0%, #0b2540 60%); border-radius:12px; position:relative; overflow:hidden; display:flex;align-items:center;justify-content:center; border:1px solid rgba(255,255,255,0.03)}
+  /* 禁止在舞台其他區域點擊 */
+  .stage *{pointer-events:none}
+  /* 水盆 */
+  .basin{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:420px;height:160px;border-radius:0 0 220px 220px;background:linear-gradient(180deg,#0b3a5d,#0a2b42);box-shadow:inset 0 20px 40px rgba(0,0,0,0.6)}
+  .water{position:absolute;left:0;right:0;top:18px;height:80px;border-radius:0 0 220px 220px;overflow:hidden}
+  .wave{position:absolute;left:-50%;top:0;width:200%;height:100%;background:
+    radial-gradient(circle at 10% 50%, rgba(255,255,255,0.06) 0 6%, transparent 7%),
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,0.04) 0 6%, transparent 7%);
+    opacity:0.9; transform:translate3d(0,0,0); animation: swim 6s linear infinite}
+  @keyframes swim{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+  /* 鈔票 - 允許點擊 */
+  .bill{position:absolute; top:20px; width:220px; height:90px; border-radius:10px; display:flex; align-items:center; justify-content:center; text-align:center; font-weight:900; font-size:18px; color:#042; background:linear-gradient(180deg,#bde9c7,#8fd7a1); box-shadow:0 10px 30px rgba(2,6,10,0.6); transform-origin:center; cursor:pointer; opacity:1; pointer-events:auto; user-select:none}
+  .bill.drop{ animation: drop 1.2s forwards cubic-bezier(.2,.9,.3,1) }
+  @keyframes drop{
+    0%{opacity:1; transform: translateY(0) rotate(-6deg) scale(1)}
+    60%{transform: translateY(120px) rotate(4deg) scale(1.05)}
+    100%{transform: translateY(180px) rotate(8deg) scale(0.95); opacity:0.95}
+  }
+  /* modal */
+  .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,12,0.6);opacity:0;pointer-events:none;transition:opacity .2s}
+  .modal.show{opacity:1;pointer-events:auto}
+  .dialog{background:#072033;padding:22px;border-radius:12px;max-width:420px;width:92%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,0.6)}
+  .dialog h2{margin:0 0 8px;font-size:20px}
+  .dialog p{margin:0 0 16px;color:#cfe8f3}
+  .dialog .btn{background:linear-gradient(90deg,var(--accent), #6dd5fa); border:none;color:#022; padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(34,193,195,0.12)}
+  .dialog .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:#cfe8f3;margin-right:8px}
+  .disclaimer{margin-top:12px;color:#cfdce6;font-size:13px}
+  /* small bubble */
+  .bubble{position:absolute;border-radius:50%;background:rgba(255,255,255,0.06);opacity:0.9;pointer-events:none}
+  .bubble.b1{width:18px;height:18px;left:60%;bottom:110px; animation:bup 6s infinite}
+  .bubble.b2{width:10px;height:10px;left:50%;bottom:120px; animation:bup 5s 0.6s infinite}
+  .bubble.b3{width:22px;height:22px;left:70%;bottom:100px; animation:bup 7s 0.2s infinite}
+  @keyframes bup{0%{transform:translateY(0) scale(.8);opacity:0.9}50%{opacity:0.5}100%{transform:translateY(-120px) scale(1.4);opacity:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" role="main" aria-labelledby="title">
+    <h1 id="title">領獎整人（雙步驟，可重玩）</h1>
+    <p class="lead">純娛樂示範：先點鈔票會顯示中獎訊息，再按確認領獎會有驚喜。請勿用於任何不當用途。</p>
+    <div class="note">提示：只有點鈔票本體會觸發流程。</div>
+
+    <div class="stage" id="stage" aria-live="polite">
+      <div class="basin" aria-hidden="true"></div>
+      <div class="water" aria-hidden="true">
+        <div class="wave" aria-hidden="true"></div>
+      </div>
+
+      <!-- Clickable bill -->
+      <div class="bill" id="bill" role="button" aria-pressed="false" tabindex="0">
+        點我！試試手氣
+      </div>
+
+      <div class="bubble b1" aria-hidden="true"></div>
+      <div class="bubble b2" aria-hidden="true"></div>
+      <div class="bubble b3" aria-hidden="true"></div>
+    </div>
+
+    <div class="disclaimer"></div>
+
+    <footer>
+      <small></small>
+    </footer>
+  </div>
+</div>
+
+<!-- Modal shown after first click -->
+<div class="modal" id="modal" aria-hidden="true" role="dialog" aria-modal="true">
+  <div class="dialog" role="document" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">恭喜！拿到 1,000 元</h2>
+    <p>請再次點擊下方「請再次點擊領獎」按鈕以完成領獎程序。</p>
+    <div style="display:flex;justify-content:center;gap:8px">
+      <button class="btn secondary" id="cancelBtn">我不要了</button>
+      <button class="btn" id="claimBtn">請再次點擊領獎</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal shown when user cancels -->
+<div class="modal" id="safeModal" aria-hidden="true" role="dialog" aria-modal="true">
+  <div class="dialog" role="document" aria-labelledby="safeTitle">
+    <h2 id="safeTitle">恭喜您沒有受騙</h2>
+    <p>請謹記不要相信這種聲稱「快速入帳」或可疑網站。</p>
+    <div style="display:flex;justify-content:center;gap:8px">
+      <button class="btn" id="okBtn">好的</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const bill = document.getElementById('bill');
+  const stage = document.getElementById('stage');
+  const modal = document.getElementById('modal');
+  const claimBtn = document.getElementById('claimBtn');
+  const cancelBtn = document.getElementById('cancelBtn');
+  const safeModal = document.getElementById('safeModal');
+  const okBtn = document.getElementById('okBtn');
+
+  // Center bill
+  function positionBill(){
+    bill.style.left = (stage.clientWidth/2 - bill.offsetWidth/2) + 'px';
+    bill.style.top = '20px';
+  }
+  positionBill();
+  window.addEventListener('resize', positionBill);
+
+  let step1 = false; // whether first click happened
+
+  function showModal(){
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden','false');
+  }
+  function hideModal(){
+    modal.classList.remove('show');
+    modal.setAttribute('aria-hidden','true');
+  }
+
+  function showSafeModal(){
+    safeModal.classList.add('show');
+    safeModal.setAttribute('aria-hidden','false');
+  }
+  function hideSafeModal(){
+    safeModal.classList.remove('show');
+    safeModal.setAttribute('aria-hidden','true');
+  }
+
+  function firstClick(){
+    if(step1) return;
+    step1 = true;
+    bill.setAttribute('aria-pressed','true');
+    // animate bill dropping into basin
+    bill.classList.add('drop');
+    // after drop, show modal
+    setTimeout(()=> {
+      showModal();
+    }, 1250);
+  }
+
+  function finalClaim(){
+    // close modal and redirect to Rickroll
+    hideModal();
+    // small delay for UX
+    setTimeout(()=> {
+      window.location.href = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    }, 200);
+  }
+
+  function cancelFlow(){
+    hideModal();
+    // show safe modal congratulating user for not being scammed
+    setTimeout(()=> {
+      showSafeModal();
+    }, 200);
+  }
+
+  bill.addEventListener('click', firstClick);
+  bill.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault();
+      firstClick();
+    }
+  });
+
+  claimBtn.addEventListener('click', finalClaim);
+  cancelBtn.addEventListener('click', cancelFlow);
+
+  okBtn.addEventListener('click', function(){
+    // refresh the page to allow replay
+    location.reload();
+  });
+
+  // Clicking outside bill gives no effect (stage pointer-events:none handles it)
+  stage.addEventListener('click', function(e){
+    if(e.target !== bill){
+      // do nothing
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
